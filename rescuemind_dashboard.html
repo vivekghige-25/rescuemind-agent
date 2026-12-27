@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>RescueMind — Disaster Resource Coordinator</title>
+<style>
+  :root {
+    --bg: #0b1120;
+    --panel: #111a2e;
+    --panel-2: #16213a;
+    --border: #243354;
+    --text: #e6eefc;
+    --muted: #8ea0c2;
+    --accent: #38bdf8;
+    --accent-2: #0ea5e9;
+    --critical: #ef4444;
+    --high: #f97316;
+    --medium: #eab308;
+    --ok: #22c55e;
+    --dup: #a855f7;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 24px;
+    background: linear-gradient(90deg, #0f172a, #132242);
+    border-bottom: 1px solid var(--border);
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo {
+    width: 38px; height: 38px; border-radius: 10px;
+    background: linear-gradient(135deg, #ef4444, #38bdf8);
+    display: grid; place-items: center; font-weight: 800; font-size: 18px;
+  }
+  h1 { margin: 0; font-size: 1.25rem; letter-spacing: 0.2px; }
+  .subtitle { color: var(--muted); font-size: 0.82rem; }
+  .mode-pill {
+    font-size: 0.78rem; padding: 5px 12px; border-radius: 999px;
+    background: rgba(56,189,248,.12); border: 1px solid rgba(56,189,248,.35); color: var(--accent);
+  }
+  main { padding: 20px 24px; max-width: 1440px; margin: 0 auto; }
+  .kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+  .kpi {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+  }
+  .kpi-label { font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); }
+  .kpi-val { font-size: 1.6rem; font-weight: 700; margin-top: 4px; }
+  .kpi-sub { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+  .grid {
+    display: grid;
+    grid-template-columns: 1.35fr 1fr;
+    gap: 18px;
+  }
+  @media (max-width: 1040px) { .grid { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 18px;
+  }
+  .card-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 12px; gap: 10px;
+  }
+  .card h2 { margin: 0; font-size: 1rem; }
+  .badge {
+    display: inline-block; padding: 2px 8px; border-radius: 999px;
+    font-size: 0.72rem; font-weight: 600; letter-spacing: 0.3px;
+  }
+  .b-CRITICAL { background: rgba(239,68,68,.18); color: #fca5a5; border: 1px solid rgba(239,68,68,.4); }
+  .b-HIGH, .b-ELEVATED { background: rgba(249,115,22,.18); color: #fdba74; border: 1px solid rgba(249,115,22,.4); }
+  .b-MEDIUM, .b-UNVERIFIED { background: rgba(234,179,8,.16); color: #fde047; border: 1px solid rgba(234,179,8,.38); }
+  .b-VERIFIED, .b-STABLE, .b-AVAILABLE, .b-DELIVERED, .b-FULFILLED, .b-OPEN { background: rgba(34,197,94,.16); color: #86efac; border: 1px solid rgba(34,197,94,.38); }
+  .b-DUPLICATE { background: rgba(168,85,247,.18); color: #d8b4fe; border: 1px solid rgba(168,85,247,.4); }
+  .b-DISPATCHED, .b-ASSIGNED { background: rgba(56,189,248,.16); color: #7dd3fc; border: 1px solid rgba(56,189,248,.38); }
+  .b-FULL, .b-REJECTED, .b-CANCELLED { background: rgba(148,163,184,.18); color: #cbd5e1; border: 1px solid rgba(148,163,184,.35); }
+  table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+  th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid rgba(36,51,84,.65); vertical-align: top; }
+  th { color: var(--muted); font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.4px; }
+  .bar {
+    height: 7px; border-radius: 999px; background: #1e293b; overflow: hidden; margin-top: 5px;
+  }
+  .bar > span { display: block; height: 100%; border-radius: 999px; }
+  button {
+    cursor: pointer; border: 1px solid var(--border); background: var(--panel-2);
+    color: var(--text); padding: 5px 10px; border-radius: 7px; font-size: 0.77rem; font-weight: 600;
+    transition: background .15s, border-color .15s;
+  }
+  button:hover { border-color: var(--accent); background: #1d2c4d; }
+  button.primary { background: var(--accent-2); border-color: var(--accent); color: #04121f; }
+  button.primary:hover { background: var(--accent); }
+  button.danger { border-color: rgba(239,68,68,.5); color: #fca5a5; }
+  .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chat-box {
+    background: #0d1526; border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px; height: 220px; overflow-y: auto; font-size: 0.84rem;
+    white-space: pre-wrap; margin-bottom: 10px;
+  }
+  .msg { margin-bottom: 10px; }
+  .msg.user { color: var(--accent); font-weight: 600; }
+  .msg.agent { color: var(--text); background: #131f38; padding: 8px 10px; border-radius: 8px; border: 1px solid #223254; }
+  .chat-input { display: flex; gap: 8px; }
+  .chat-input input {
+    flex: 1; background: #0d1526; border: 1px solid var(--border); color: var(--text);
+    padding: 8px 12px; border-radius: 8px; font-size: 0.86rem;
+  }
+  .quick-cmds { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .order-item, .audit-item {
+    background: #0f182c; border: 1px solid var(--border); border-radius: 9px;
+    padding: 10px 12px; margin-bottom: 8px; font-size: 0.82rem;
+  }
+  .muted { color: var(--muted); }
+  .map-wrap { position: relative; background: #0a1324; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  svg { display: block; width: 100%; height: 265px; }
+  .toast {
+    position: fixed; bottom: 20px; right: 20px; background: #162647; border: 1px solid var(--accent);
+    color: var(--text); padding: 10px 14px; border-radius: 9px; font-size: 0.84rem;
+    box-shadow: 0 10px 30px rgba(0,0,0,.45); display: none; z-index: 99;
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="logo">RM</div>
+    <div>
+      <h1>RescueMind — Disaster Resource Coordinator</h1>
+      <div class="subtitle">One intelligent coordination layer unifying shelters, supplies, requests & response teams</div>
+    </div>
+  </div>
+  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+    <span class="mode-pill" id="modePill">Connecting…</span>
+    <button onclick="showSitrep()">SITREP Report</button>
+    <button onclick="refreshState()">Refresh</button>
+  </div>
+</header>
+
+<main>
+  <section class="kpis" id="kpis"></section>
+
+  <div class="grid">
+    <div>
+      <div class="card">
+        <div class="card-head">
+          <h2>Request Coordination Queue</h2>
+          <span class="muted" style="font-size:.78rem;">Verify → Match nearby → Dispatch team</span>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Request</th>
+                <th>Resource & Zone</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="reqTable"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Shelter Capacity & Multi-Org Supplies</h2>
+          <span class="muted" style="font-size:.78rem;" id="orgList"></span>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Shelter (Org)</th>
+                <th>Capacity</th>
+                <th>Key Supplies</th>
+                <th>Confidence</th>
+              </tr>
+            </thead>
+            <tbody id="shelterTable"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>Active Orders & Response Teams</h2></div>
+        <div id="ordersBox"></div>
+        <div id="teamsBox" style="margin-top:10px;"></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <div class="card-head">
+          <h2>Live Zone Coordination Map</h2>
+          <span class="muted" style="font-size:.76rem;">● Shelters &nbsp; ▲ Requests &nbsp; ◆ Teams</span>
+        </div>
+        <div class="map-wrap"><svg id="coordMap" viewBox="0 0 560 280"></svg></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Underserved Location Alerts</h2>
+          <span class="muted" style="font-size:.76rem;">Gap & Isolation Index (0–100)</span>
+        </div>
+        <div id="underservedBox"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>RescueMind Agent Console</h2></div>
+        <div class="chat-box" id="chatBox"></div>
+        <div class="chat-input">
+          <input id="chatInput" placeholder="Ask: underserved, match REQ-101, verify REQ-105, dispatch REQ-101, sitrep…" onkeydown="if(event.key==='Enter')sendAsk()" />
+          <button class="primary" onclick="sendAsk()">Send</button>
+        </div>
+        <div class="quick-cmds">
+          <button onclick="quickAsk('underserved')">underserved</button>
+          <button onclick="quickAsk('shelters')">shelters</button>
+          <button onclick="quickAsk('conflicts')">conflicts</button>
+          <button onclick="quickAsk('match REQ-101')">match REQ-101</button>
+          <button onclick="quickAsk('teams')">teams</button>
+          <button onclick="quickAsk('sitrep')">sitrep</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const API_BASE = location.protocol.startsWith("http") ? "" : null;
+let liveMode = false;
+let state = null;
+
+// Standalone fallback seed state (used when opened directly as a local file without --web server)
+function createLocalState() {
+  return {
+    locations: [
+      { zone: "Zone-A", name: "Central Civic Core", lat: 12.9716, lon: 77.5946, population_affected: 4200, vulnerability_index: 0.35, access_difficulty: 0.15, last_delivery_hours_ago: 2.5 },
+      { zone: "Zone-B", name: "East River Flats", lat: 12.9810, lon: 77.6610, population_affected: 6800, vulnerability_index: 0.82, access_difficulty: 0.65, last_delivery_hours_ago: 16.0 },
+      { zone: "Zone-C", name: "Old Mill Lowlands", lat: 12.9120, lon: 77.5420, population_affected: 3900, vulnerability_index: 0.78, access_difficulty: 0.75, last_delivery_hours_ago: 21.0 },
+      { zone: "Zone-D", name: "North Ridge Heights", lat: 13.0350, lon: 77.5970, population_affected: 2100, vulnerability_index: 0.40, access_difficulty: 0.20, last_delivery_hours_ago: 4.0 },
+      { zone: "Zone-E", name: "South Canal Colony", lat: 12.8890, lon: 77.6240, population_affected: 5400, vulnerability_index: 0.88, access_difficulty: 0.80, last_delivery_hours_ago: 19.5 },
+    ],
+    shelters: [
+      { id: "SHL-01", name: "City Stadium Relief Hub", zone: "Zone-A", org: "Municipal Relief", lat: 12.9752, lon: 77.5990, total_capacity: 800, occupied: 540, supplies: { water_liters: 4200, food_kits: 1200, blankets: 900, medical_kits: 180, tents: 60 }, status: "OPEN", confidence: 0.92 },
+      { id: "SHL-02", name: "St. Jude Medical Camp", zone: "Zone-D", org: "Red Cross", lat: 13.0285, lon: 77.6025, total_capacity: 350, occupied: 210, supplies: { water_liters: 1800, food_kits: 600, medical_kits: 340, blankets: 450 }, status: "OPEN", confidence: 0.96 },
+      { id: "SHL-03", name: "Eastside High School", zone: "Zone-B", org: "NGO Alliance", lat: 12.9795, lon: 77.6520, total_capacity: 400, occupied: 393, supplies: { water_liters: 230, food_kits: 90, blankets: 80, medical_kits: 18 }, status: "OPEN", confidence: 0.90 },
+      { id: "SHL-04", name: "Riverfront Logistics Depot", zone: "Zone-A", org: "NDRF", lat: 12.9610, lon: 77.6110, total_capacity: 200, occupied: 40, supplies: { water_liters: 9000, food_kits: 2800, blankets: 1500, medical_kits: 260, rescue_boats: 6, tents: 140 }, status: "OPEN", confidence: 0.98 },
+      { id: "SHL-05", name: "South Community Hall", zone: "Zone-E", org: "Local Volunteers", lat: 12.8940, lon: 77.6190, total_capacity: 180, occupied: 176, supplies: { water_liters: 90, food_kits: 45, blankets: 20, medical_kits: 4 }, status: "OPEN", confidence: 0.65 },
+    ],
+    requests: [
+      { id: "REQ-101", zone: "Zone-B", location_name: "East River Flats Ward 7", lat: 12.9822, lon: 77.6635, resource_type: "water_liters", quantity: 2500, quantity_allocated: 0, urgency: "CRITICAL", source_org: "NGO Alliance", verification: "VERIFIED", status: "OPEN", description: "Flooded pipeline cut drinking water for 1,200 displaced residents." },
+      { id: "REQ-102", zone: "Zone-E", location_name: "South Canal Clinic & Homes", lat: 12.8885, lon: 77.6255, resource_type: "medical_kits", quantity: 120, quantity_allocated: 0, urgency: "CRITICAL", source_org: "Local Volunteers", verification: "VERIFIED", status: "OPEN", description: "Insulin, wound dressings, and waterborne illness kits urgently needed." },
+      { id: "REQ-103", zone: "Zone-C", location_name: "Old Mill Bridge Crossing", lat: 12.9110, lon: 77.5415, resource_type: "rescue_boats", quantity: 2, quantity_allocated: 0, urgency: "HIGH", source_org: "Municipal Relief", verification: "VERIFIED", status: "OPEN", description: "Rising river level trapped 45 families across collapsed footbridge." },
+      { id: "REQ-104", zone: "Zone-B", location_name: "East River Flats School Annex", lat: 12.9818, lon: 77.6620, resource_type: "water_liters", quantity: 2200, quantity_allocated: 0, urgency: "HIGH", source_org: "Local Volunteers", verification: "DUPLICATE", duplicate_of: "REQ-101", status: "OPEN", description: "Duplicate call for drinking water at East River Flats." },
+      { id: "REQ-105", zone: "Zone-C", location_name: "Old Mill South Terrace", lat: 12.9145, lon: 77.5450, resource_type: "food_kits", quantity: 450, quantity_allocated: 0, urgency: "HIGH", source_org: "Local Volunteers", verification: "UNVERIFIED", status: "OPEN", description: "Unverified social media report of stranded seniors needing rations." },
+      { id: "REQ-106", zone: "Zone-E", location_name: "South Canal Shelter Overflow", lat: 12.8935, lon: 77.6210, resource_type: "shelter_beds", quantity: 80, quantity_allocated: 0, urgency: "HIGH", source_org: "NGO Alliance", verification: "VERIFIED", status: "OPEN", description: "Overflow families needing accessible shelter transfer." },
+    ],
+    teams: [
+      { id: "TM-01", name: "Alpha Logistics Convoy", org: "NDRF", lat: 12.9630, lon: 77.6120, capabilities: ["logistics", "transport", "evacuation"], status: "AVAILABLE" },
+      { id: "TM-02", name: "Rapid Med-Unit 4", org: "Red Cross", lat: 13.0250, lon: 77.6000, capabilities: ["medical", "transport"], status: "AVAILABLE" },
+      { id: "TM-03", name: "AquaRescue Squad", org: "NDRF", lat: 12.9680, lon: 77.6200, capabilities: ["water_rescue", "evacuation", "logistics"], status: "AVAILABLE" },
+      { id: "TM-04", name: "Civic Relief Runners", org: "NGO Alliance", lat: 12.9760, lon: 77.5950, capabilities: ["logistics", "evacuation"], status: "AVAILABLE" },
+    ],
+    orders: [],
+    conflicts_resolved: [
+      { shelter_name: "Eastside High School", source_org: "Municipal Relief", conflicts_detected: ["water_liters conflict: current=320 vs reported=180 (Municipal Relief)"] }
+    ],
+  };
+}
+
+let localDB = createLocalState();
+
+function hav(a, b, c, d) {
+  const R = 6371, r = x => x * Math.PI / 180;
+  const dLat = r(c - a), dLon = r(d - b);
+  const h = Math.sin(dLat/2)**2 + Math.cos(r(a))*Math.cos(r(c))*Math.sin(dLon/2)**2;
+  return Math.round(2 * R * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h)) * 100) / 100;
+}
+
+function computeLocalDerived(db) {
+  db.shelters.forEach(s => {
+    s.available_beds = s.status === "OPEN" ? Math.max(0, s.total_capacity - s.occupied) : 0;
+    s.occupancy_pct = Math.round((s.occupied / Math.max(1, s.total_capacity)) * 1000) / 10;
+  });
+  db.requests.forEach(r => { r.remaining = Math.max(0, r.quantity - r.quantity_allocated); });
+  const urgW = { CRITICAL: 4, HIGH: 3, MEDIUM: 2, LOW: 1 };
+  const underserved = db.locations.map(loc => {
+    const zReqs = db.requests.filter(r => r.zone === loc.zone && !["FULFILLED","CANCELLED"].includes(r.status) && r.verification !== "DUPLICATE");
+    const vOpen = zReqs.filter(r => r.verification === "VERIFIED");
+    const uOpen = zReqs.filter(r => r.verification === "UNVERIFIED");
+    let dp = vOpen.reduce((a, r) => a + urgW[r.urgency] * (1 + Math.min(2, r.remaining / 200)), 0) + 0.4 * uOpen.reduce((a, r) => a + urgW[r.urgency], 0);
+    const openS = db.shelters.filter(s => s.available_beds > 0);
+    const nearest = openS.length ? Math.min(...openS.map(s => hav(loc.lat, loc.lon, s.lat, s.lon))) : 50;
+    const locS = db.shelters.filter(s => s.zone === loc.zone);
+    const sat = locS.length ? locS.reduce((a,s)=>a+s.occupied,0) / Math.max(1, locS.reduce((a,s)=>a+s.total_capacity,0)) : 1;
+    const gap = Math.round(1000 * (0.32*Math.min(1,dp/12) + 0.20*Math.min(1,nearest/15) + 0.18*loc.vulnerability_index + 0.15*sat + 0.15*Math.min(1,loc.last_delivery_hours_ago/24))) / 10;
+    const risk_level = gap >= 65 ? "CRITICAL" : gap >= 42 ? "ELEVATED" : "STABLE";
+    const recommended_action = vOpen.length
+      ? `Prioritize dispatch for ${vOpen[0].id} (${vOpen[0].remaining} ${vOpen[0].resource_type}) to ${loc.zone}.`
+      : uOpen.length ? `Verify ${uOpen[0].id} in ${loc.zone} to unblock team dispatch.`
+      : !locS.length ? `Deploy mobile shelter unit to ${loc.zone}.` : "Maintain monitoring.";
+    return { zone: loc.zone, location_name: loc.name, gap_score: gap, risk_level, nearest_open_shelter_km: nearest, local_shelter_saturation_pct: Math.round(sat*1000)/10, hours_since_last_delivery: loc.last_delivery_hours_ago, recommended_action };
+  }).sort((a,b) => b.gap_score - a.gap_score);
+
+  const totalCap = db.shelters.reduce((a,s)=>a+s.total_capacity,0);
+  const totalOcc = db.shelters.reduce((a,s)=>a+s.occupied,0);
+  const orgs = [...new Set([...db.shelters.map(s=>s.org), ...db.teams.map(t=>t.org), ...db.requests.map(r=>r.source_org)])].sort();
+  return {
+    ...db,
+    underserved,
+    overview: {
+      organizations_connected: orgs,
+      shelters: { count: db.shelters.length, total_capacity: totalCap, occupied: totalOcc, available_beds: totalCap - totalOcc, occupancy_pct: Math.round(totalOcc/Math.max(1,totalCap)*1000)/10 },
+      requests: {
+        total: db.requests.length,
+        verified_open: db.requests.filter(r=>r.verification==="VERIFIED" && !["FULFILLED","CANCELLED"].includes(r.status)).length,
+        unverified: db.requests.filter(r=>r.verification==="UNVERIFIED" && r.status!=="CANCELLED").length,
+        duplicates_caught: db.requests.filter(r=>r.verification==="DUPLICATE").length,
+        fulfilled: db.requests.filter(r=>r.status==="FULFILLED").length,
+      },
+      teams: { total: db.teams.length, available: db.teams.filter(t=>t.status==="AVAILABLE").length },
+      active_orders: db.orders.filter(o=>o.status==="DISPATCHED").length,
+      conflicts_reconciled: db.conflicts_resolved.length,
+    }
+  };
+}
+
+function toast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.style.display = "block";
+  clearTimeout(window._tt);
+  window._tt = setTimeout(() => el.style.display = "none", 3200);
+}
+
+function logChat(userText, agentText) {
+  const box = document.getElementById("chatBox");
+  if (userText) {
+    const u = document.createElement("div");
+    u.className = "msg user"; u.textContent = "You > " + userText;
+    box.appendChild(u);
+  }
+  const a = document.createElement("div");
+  a.className = "msg agent"; a.textContent = agentText;
+  box.appendChild(a);
+  box.scrollTop = box.scrollHeight;
+}
+
+async function refreshState() {
+  if (API_BASE !== null) {
+    try {
+      const res = await fetch("/api/state");
+      if (res.ok) {
+        state = await res.json();
+        liveMode = true;
+        document.getElementById("modePill").textContent = "LIVE API Connected";
+        render();
+        return;
+      }
+    } catch (_) {}
+  }
+  liveMode = false;
+  document.getElementById("modePill").textContent = "Interactive Local Mode";
+  state = computeLocalDerived(localDB);
+  render();
+}
+
+function render() {
+  const ov = state.overview;
+  document.getElementById("orgList").textContent = ov.organizations_connected.join(" • ");
+  document.getElementById("kpis").innerHTML = `
+    <div class="kpi"><div class="kpi-label">Open Shelter Beds</div><div class="kpi-val">${ov.shelters.available_beds}</div><div class="kpi-sub">${ov.shelters.occupied}/${ov.shelters.total_capacity} occupied (${ov.shelters.occupancy_pct}%)</div></div>
+    <div class="kpi"><div class="kpi-label">Verified Open</div><div class="kpi-val" style="color:var(--high)">${ov.requests.verified_open}</div><div class="kpi-sub">${ov.requests.unverified} awaiting verification</div></div>
+    <div class="kpi"><div class="kpi-label">Duplicates Caught</div><div class="kpi-val" style="color:var(--dup)">${ov.requests.duplicates_caught}</div><div class="kpi-sub">${ov.conflicts_reconciled} org conflicts reconciled</div></div>
+    <div class="kpi"><div class="kpi-label">Teams Available</div><div class="kpi-val" style="color:var(--ok)">${ov.teams.available}/${ov.teams.total}</div><div class="kpi-sub">${ov.active_orders} active dispatch order(s)</div></div>
+    <div class="kpi"><div class="kpi-label">Connected Orgs</div><div class="kpi-val" style="color:var(--accent)">${ov.organizations_connected.length}</div><div class="kpi-sub">Unified truth layer</div></div>
+  `;
+
+  document.getElementById("reqTable").innerHTML = state.requests.map(r => `
+    <tr>
+      <td>
+        <strong>${r.id}</strong> <span class="badge b-${r.urgency}">${r.urgency}</span><br/>
+        <span class="muted">${r.source_org}</span>
+        ${r.duplicate_of ? `<div style="color:#d8b4fe;font-size:.74rem;">Duplicate of ${r.duplicate_of}</div>` : ""}
+      </td>
+      <td>
+        <strong>${r.remaining}</strong> ${r.resource_type}<br/>
+        <span class="muted">${r.zone} — ${r.location_name}</span>
+      </td>
+      <td>
+        <span class="badge b-${r.verification}">${r.verification}</span><br/>
+        <span class="badge b-${r.status}" style="margin-top:4px;">${r.status}</span>
+      </td>
+      <td class="actions">
+        ${r.verification === "UNVERIFIED" ? `<button onclick="verifyReq('${r.id}')">Verify</button>` : ""}
+        ${r.verification === "VERIFIED" && !["FULFILLED","CANCELLED"].includes(r.status) && r.remaining > 0 ? `<button onclick="matchReq('${r.id}')">Match</button><button class="primary" onclick="dispatchReq('${r.id}')">Dispatch</button>` : ""}
+      </td>
+    </tr>
+  `).join("");
+
+  document.getElementById("shelterTable").innerHTML = state.shelters.map(s => {
+    const col = s.occupancy_pct >= 90 ? "var(--critical)" : s.occupancy_pct >= 70 ? "var(--high)" : "var(--ok)";
+    const sup = Object.entries(s.supplies).slice(0,4).map(([k,v]) => `${k.replace("_liters"," L").replace("_kits","")} : <strong>${v}</strong>`).join("<br/>");
+    return `
+      <tr>
+        <td><strong>${s.name}</strong><br/><span class="muted">${s.id} • ${s.org} • ${s.zone}</span></td>
+        <td>
+          <strong>${s.available_beds}</strong> open / ${s.total_capacity} (${s.occupancy_pct}%)
+          <div class="bar"><span style="width:${s.occupancy_pct}%;background:${col}"></span></div>
+        </td>
+        <td style="font-size:.77rem;">${sup}</td>
+        <td><span class="badge b-${s.status}">${s.status}</span><div class="muted" style="font-size:.74rem;margin-top:3px;">${Math.round(s.confidence*100)}% conf</div></td>
+      </tr>`;
+  }).join("");
+
+  document.getElementById("underservedBox").innerHTML = state.underserved.map(u => {
+    const col = u.risk_level === "CRITICAL" ? "var(--critical)" : u.risk_level === "ELEVATED" ? "var(--high)" : "var(--ok)";
+    return `
+      <div class="order-item">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong>${u.zone} — ${u.location_name}</strong>
+          <span class="badge b-${u.risk_level}">${u.gap_score}/100</span>
+        </div>
+        <div class="bar"><span style="width:${u.gap_score}%;background:${col}"></span></div>
+        <div class="muted" style="margin-top:6px;font-size:.76rem;">
+          Nearest open shelter: ${u.nearest_open_shelter_km} km • Last delivery: ${u.hours_since_last_delivery}h ago • Sat: ${u.local_shelter_saturation_pct}%
+        </div>
+        <div style="margin-top:4px;font-size:.79rem;">→ ${u.recommended_action}</div>
+      </div>`;
+  }).join("");
+
+  document.getElementById("ordersBox").innerHTML = state.orders.length
+    ? state.orders.map(o => `
+      <div class="order-item" style="display:flex;justify-content:space-between;gap:10px;align-items:center;">
+        <div><strong>${o.id}</strong> <span class="badge b-${o.status}">${o.status}</span><div class="muted" style="margin-top:3px;">${o.instructions}</div></div>
+        ${o.status === "DISPATCHED" ? `<button onclick="completeOrd('${o.id}')">Mark Delivered</button>` : ""}
+      </div>`).join("")
+    : `<div class="muted" style="font-size:.82rem;">No active dispatch orders yet. Click <strong>Dispatch</strong> on any verified request.</div>`;
+
+  document.getElementById("teamsBox").innerHTML = state.teams.map(t =>
+    `<span class="badge b-${t.status}" style="margin:2px 4px 2px 0;">${t.id} ${t.name} (${t.status})</span>`
+  ).join("");
+
+  drawMap();
+}
+
+function drawMap() {
+  const svg = document.getElementById("coordMap");
+  const lats = [...state.shelters, ...state.requests, ...state.teams].map(x=>x.lat);
+  const lons = [...state.shelters, ...state.requests, ...state.teams].map(x=>x.lon);
+  const minLat = Math.min(...lats) - 0.015, maxLat = Math.max(...lats) + 0.015;
+  const minLon = Math.min(...lons) - 0.015, maxLon = Math.max(...lons) + 0.015;
+  const px = lon => 35 + ((lon - minLon) / Math.max(0.001, maxLon - minLon)) * 490;
+  const py = lat => 245 - ((lat - minLat) / Math.max(0.001, maxLat - minLat)) * 210;
+
+  let html = `<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#162542" stroke-width="1"/></pattern></defs><rect width="560" height="280" fill="url(#grid)"/>`;
+  // Draw lines for active orders
+  state.orders.forEach(o => {
+    const req = state.requests.find(r=>r.id===o.request_id);
+    if (!req || !o.allocations || !o.allocations.length) return;
+    const sh = state.shelters.find(s=>s.id===o.allocations[0].source_shelter_id);
+    if (!sh) return;
+    html += `<line x1="${px(sh.lon)}" y1="${py(sh.lat)}" x2="${px(req.lon)}" y2="${py(req.lat)}" stroke="#38bdf8" stroke-width="2" stroke-dasharray="5,4"/>`;
+  });
+  state.shelters.forEach(s => {
+    const x = px(s.lon), y = py(s.lat);
+    const col = s.available_beds > 20 ? "#22c55e" : "#f97316";
+    html += `<circle cx="${x}" cy="${y}" r="8" fill="${col}" stroke="#0b1120" stroke-width="2"/><text x="${x+11}" y="${y+3}" fill="#cbd5e1" font-size="10">${s.id}</text>`;
+  });
+  state.requests.filter(r=>r.verification!=="DUPLICATE").forEach(r => {
+    const x = px(r.lon), y = py(r.lat);
+    const col = r.status==="FULFILLED" ? "#22c55e" : r.urgency==="CRITICAL" ? "#ef4444" : "#eab308";
+    html += `<polygon points="${x},${y-8} ${x+8},${y+6} ${x-8},${y+6}" fill="${col}" stroke="#0b1120" stroke-width="1.5"/><text x="${x+10}" y="${y+3}" fill="#fca5a5" font-size="9">${r.id}</text>`;
+  });
+  state.teams.forEach(t => {
+    const x = px(t.lon), y = py(t.lat);
+    html += `<rect x="${x-5}" y="${y-5}" width="10" height="10" transform="rotate(45 ${x} ${y})" fill="#38bdf8" stroke="#0b1120" stroke-width="1.5"/>`;
+  });
+  svg.innerHTML = html;
+}
+
+async function verifyReq(id) {
+  if (liveMode) {
+    await fetch("/api/verify", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({request_id: id, approve: true}) });
+  } else {
+    const r = localDB.requests.find(x=>x.id===id);
+    if (r) { r.verification = "VERIFIED"; r.verified_by = "Command-Center"; }
+  }
+  toast(`Verified ${id} — ready to dispatch.`);
+  logChat(`verify ${id}`, `VERIFIED ${id}. Request is now cleared for cross-team dispatch.`);
+  refreshState();
+}
+
+function localMatch(id) {
+  const req = localDB.requests.find(r=>r.id===id);
+  if (!req) return null;
+  const needed = req.quantity - req.quantity_allocated;
+  const cands = localDB.shelters.map(s => {
+    const avail = req.resource_type === "shelter_beds" ? Math.max(0, s.total_capacity - s.occupied) : (s.supplies[req.resource_type] || 0);
+    const usable = (["water_liters","food_kits","medical_kits"].includes(req.resource_type) && s.occupied > 0) ? Math.floor(avail*0.85) : avail;
+    const dist = hav(req.lat, req.lon, s.lat, s.lon);
+    const score = Math.round((0.5/(1+dist/8) + 0.3*Math.min(1,usable/Math.max(1,needed)) + 0.2*s.confidence)*1000)/10;
+    return { s, usable, dist, score };
+  }).filter(c=>c.usable>0).sort((a,b)=>b.score-a.score);
+  let rem = needed; const allocs = [];
+  for (const c of cands.slice(0,3)) {
+    if (rem <= 0) break;
+    const take = Math.min(rem, c.usable);
+    allocs.push({ source_shelter_id: c.s.id, source_shelter_name: c.s.name, source_org: c.s.org, resource_type: req.resource_type, quantity: take, distance_km: c.dist, score: c.score });
+    rem -= take;
+  }
+  const team = localDB.teams.find(t=>t.status==="AVAILABLE");
+  return { request_id: id, matched_quantity: needed - rem, unfilled: rem, allocations: allocs, recommended_team: team };
+}
+
+async function matchReq(id) {
+  let plan;
+  if (liveMode) {
+    plan = await (await fetch("/api/match/" + id)).json();
+  } else {
+    plan = localMatch(id);
+  }
+  const lines = [`Match Plan for ${id} (${plan.matched_quantity} matched, ${plan.unfilled} unfilled):`];
+  plan.allocations.forEach(a => lines.push(`  • ${a.quantity} from ${a.source_shelter_name} [${a.source_org}] (${a.distance_km} km, score ${a.score})`));
+  if (plan.recommended_team) lines.push(`  → Recommended team: ${plan.recommended_team.name} (${plan.recommended_team.org})`);
+  logChat(`match ${id}`, lines.join("\n"));
+}
+
+async function dispatchReq(id) {
+  if (liveMode) {
+    const res = await fetch("/api/dispatch", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({request_id: id}) });
+    const data = await res.json();
+    if (data.error) { toast(data.error); return; }
+    toast(`Dispatched ${data.id}!`);
+    logChat(`dispatch ${id}`, `DISPATCHED ${data.id}\n${data.instructions}`);
+  } else {
+    const plan = localMatch(id);
+    const req = localDB.requests.find(r=>r.id===id);
+    if (!plan || !plan.recommended_team || plan.matched_quantity <= 0) { toast("No available team or resources."); return; }
+    plan.allocations.forEach(a => {
+      const s = localDB.shelters.find(x=>x.id===a.source_shelter_id);
+      if (req.resource_type === "shelter_beds") s.occupied = Math.min(s.total_capacity, s.occupied + a.quantity);
+      else s.supplies[req.resource_type] = Math.max(0, (s.supplies[req.resource_type]||0) - a.quantity);
+    });
+    const t = localDB.teams.find(x=>x.id===plan.recommended_team.id);
+    t.status = "ASSIGNED";
+    req.quantity_allocated += plan.matched_quantity;
+    req.status = req.quantity_allocated >= req.quantity ? "DISPATCHED" : "PARTIALLY_MATCHED";
+    const oid = "ORD-" + (501 + localDB.orders.length);
+    const instr = `Team ${t.name} [${t.org}]: Deliver ${plan.matched_quantity} ${req.resource_type} from ${plan.allocations.map(a=>`${a.source_shelter_name}(${a.quantity})`).join(", ")} → ${req.location_name} (${req.zone}).`;
+    localDB.orders.push({ id: oid, request_id: id, team_id: t.id, status: "DISPATCHED", allocations: plan.allocations, instructions: instr });
+    toast(`Dispatched ${oid}!`);
+    logChat(`dispatch ${id}`, `DISPATCHED ${oid}\n${instr}`);
+  }
+  refreshState();
+}
+
+async function completeOrd(oid) {
+  if (liveMode) {
+    await fetch("/api/complete", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({order_id: oid}) });
+  } else {
+    const o = localDB.orders.find(x=>x.id===oid);
+    if (o) {
+      o.status = "DELIVERED";
+      const t = localDB.teams.find(x=>x.id===o.team_id); if (t) t.status = "AVAILABLE";
+      const r = localDB.requests.find(x=>x.id===o.request_id); if (r && r.quantity_allocated >= r.quantity) r.status = "FULFILLED";
+      const loc = localDB.locations.find(l=>l.zone===r.zone); if (loc) loc.last_delivery_hours_ago = 0;
+    }
+  }
+  toast(`Order ${oid} marked DELIVERED.`);
+  refreshState();
+}
+
+async function sendAsk(custom) {
+  const input = document.getElementById("chatInput");
+  const q = (custom || input.value).trim();
+  if (!q) return;
+  if (!custom) input.value = "";
+  if (liveMode) {
+    const data = await (await fetch("/api/ask", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({query: q}) })).json();
+    logChat(q, data.reply);
+    refreshState();
+  } else {
+    const ql = q.toLowerCase();
+    if (ql.includes("underserved")) {
+      logChat(q, state.underserved.map(u=>`[${u.risk_level}] ${u.zone} — Gap ${u.gap_score}/100 | ${u.recommended_action}`).join("\n"));
+    } else if (ql.includes("shelter")) {
+      logChat(q, state.shelters.map(s=>`${s.id} ${s.name} [${s.org}]: ${s.available_beds} open / ${s.total_capacity}`).join("\n"));
+    } else if (ql.includes("conflict") || ql.includes("dup")) {
+      logChat(q, `Duplicates prevented: ${state.overview.requests.duplicates_caught}\nConflicts reconciled: ${state.conflicts_resolved.length}`);
+    } else if (ql.includes("team")) {
+      logChat(q, state.teams.map(t=>`${t.id} ${t.name} [${t.org}] — ${t.status}`).join("\n"));
+    } else if (ql.includes("sitrep")) {
+      showSitrep();
+    } else if (ql.match(/req-\d+/)) {
+      const id = ql.match(/req-\d+/)[0].toUpperCase();
+      if (ql.includes("verify")) return verifyReq(id);
+      if (ql.includes("dispatch")) return dispatchReq(id);
+      return matchReq(id);
+    } else {
+      logChat(q, `RescueMind ready: ${state.overview.shelters.available_beds} open beds, ${state.overview.requests.verified_open} verified open requests, ${state.overview.teams.available} teams available.`);
+    }
+  }
+}
+
+function quickAsk(cmd) { sendAsk(cmd); }
+
+async function showSitrep() {
+  if (liveMode) {
+    const txt = await (await fetch("/api/sitrep")).text();
+    logChat("sitrep", txt);
+  } else {
+    const ov = state.overview;
+    logChat("sitrep",
+      `# RescueMind SITREP\nOrgs: ${ov.organizations_connected.join(", ")}\n` +
+      `Beds: ${ov.shelters.occupied}/${ov.shelters.total_capacity} (${ov.shelters.available_beds} open)\n` +
+      `Top underserved: ${state.underserved.slice(0,3).map(u=>`${u.zone} (${u.gap_score})`).join(", ")}\n` +
+      `Requests: ${ov.requests.verified_open} verified open, ${ov.requests.duplicates_caught} duplicates prevented, ${ov.orders_count||ov.active_orders} active orders.`
+    );
+  }
+}
+
+logChat(null, "RescueMind online. Connected across 5 organizations with 1 reconciled supply conflict and 1 duplicate request flagged. Click Match or Dispatch on any verified request, or type a command below.");
+refreshState();
+</script>
+</body>
+</html>
